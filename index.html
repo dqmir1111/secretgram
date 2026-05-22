@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SecretGram | Мессенджер с NFT и секретами</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+
+        /* Основной контейнер */
+        .app-container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(18, 25, 45, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 2rem;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        /* Шапка */
+        .header {
+            background: rgba(10, 15, 30, 0.9);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo h1 {
+            background: linear-gradient(135deg, #e879f9, #3b82f6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-size: 1.8rem;
+            letter-spacing: -0.5px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: #1e2a3e;
+            padding: 0.5rem 1.2rem;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+        }
+
+        .secrets-balance {
+            background: #fbbf24;
+            color: #1e1b2f;
+            font-weight: bold;
+            padding: 4px 12px;
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+
+        .nickname {
+            color: white;
+            font-weight: 500;
+        }
+
+        .logout-btn {
+            background: #ef4444;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 40px;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            padding: 1rem 2rem 0 2rem;
+            background: rgba(0,0,0,0.2);
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 0.7rem 1.6rem;
+            font-weight: 600;
+            color: #94a3b8;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 1rem;
+        }
+
+        .tab-btn.active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+        }
+
+        /* Content */
+        .tab-content {
+            display: none;
+            padding: 1.5rem 2rem 2rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        /* Чат */
+        .chat-window {
+            background: #0f172ab3;
+            border-radius: 1.5rem;
+            height: 55vh;
+            overflow-y: auto;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border: 1px solid #334155;
+        }
+
+        .message {
+            background: #1e293b;
+            margin: 0.8rem 0;
+            padding: 0.7rem 1rem;
+            border-radius: 1.2rem;
+            max-width: 80%;
+            animation: slideUp 0.2s ease;
+        }
+
+        .message strong {
+            color: #a78bfa;
+        }
+
+        .chat-input-area {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            background: #1e293b;
+            border: 1px solid #475569;
+            padding: 0.8rem 1.2rem;
+            border-radius: 2rem;
+            color: white;
+            outline: none;
+        }
+
+        .chat-input-area button {
+            background: #3b82f6;
+            border: none;
+            padding: 0.8rem 1.8rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        /* Cards grid */
+        .gifts-grid, .nft-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .card {
+            background: #111827e6;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            text-align: center;
+            border: 1px solid #334155;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #3b82f6;
+        }
+
+        .card-img {
+            width: 100%;
+            height: 140px;
+            object-fit: contain;
+            background: #0f172a;
+            border-radius: 1rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .card h4 {
+            color: white;
+        }
+
+        .price {
+            color: #fbbf24;
+            font-weight: bold;
+            margin: 0.5rem 0;
+        }
+
+        .buy-btn {
+            background: #8b5cf6;
+            padding: 6px 14px;
+            border-radius: 40px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* admin panel */
+        .admin-panel {
+            background: #0f172a;
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        .admin-form input, .admin-form textarea {
+            width: 100%;
+            margin-bottom: 1rem;
+            padding: 0.7rem;
+            border-radius: 1rem;
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: white;
+        }
+
+        .user-ban-list {
+            margin-top: 2rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .ban-item {
+            display: flex;
+            justify-content: space-between;
+            background: #1e293b;
+            padding: 0.6rem 1rem;
+            margin: 0.5rem 0;
+            border-radius: 2rem;
+        }
+
+        button {
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        button:active {
+            transform: scale(0.96);
+        }
+        .muted-badge {
+            font-size: 0.7rem;
+            background: #f97316;
+            border-radius: 20px;
+            padding: 2px 8px;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container" id="appRoot">
+    <div class="header">
+        <div class="logo"><h1>✨ SecretGram</h1></div>
+        <div class="user-info" id="userInfoArea">
+            <span class="nickname" id="userNicknameSpan">Загрузка...</span>
+            <span class="secrets-balance" id="secretsBalanceSpan">💎 0</span>
+            <button class="logout-btn" id="logoutBtn">Выйти</button>
+        </div>
+    </div>
+    <div class="tabs" id="tabsContainer"></div>
+    <div id="tabContents"></div>
+</div>
+
+<script>
+    // Firebase config
+    const firebaseConfig = {
+        apiKey: "AIzaSyCDUiKKyN1s7CGeEVh55KqU9Ru69INPoQ4",
+        authDomain: "secretgram.firebaseapp.com",
+        projectId: "secretgram",
+        storageBucket: "secretgram.firebasestorage.app",
+        messagingSenderId: "85676412807",
+        appId: "1:85676412807:web:d91e2dace9e63bb8c2cd22",
+        measurementId: "G-0RNBEWSSYY"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // глобальные переменные
+    let currentUser = null;
+    let userDocRef = null;
+    let unsubscribeChat = null;
+
+    // Админ по email
+    const ADMIN_EMAIL = "admin@secretgram.com";
+
+    // ==========  Вспомогательные функции ==========
+    async function checkMute(userId) {
+        let userSnap = await db.collection("users").doc(userId).get();
+        if(userSnap.exists && userSnap.data().mutedUntil && userSnap.data().mutedUntil.toDate() > new Date()) {
+            return true;
+        }
+        return false;
+    }
+
+    async function isBanned(userId) {
+        let userSnap = await db.collection("users").doc(userId).get();
+        return userSnap.exists && userSnap.data().isBanned === true;
+    }
+
+    async function isAdmin(uid, email) {
+        if(email === ADMIN_EMAIL) return true;
+        let snap = await db.collection("users").doc(uid).get();
+        return snap.exists && snap.data().role === "admin";
+    }
+
+    // Секреты: добавить/списать
+    async function addSecrets(userId, amount) {
+        await db.collection("users").doc(userId).update({
+            secrets: firebase.firestore.FieldValue.increment(amount)
+        });
+    }
+
+    // Покупка предмета (общая)
+    async function purchaseItem(userId, itemType, itemId, itemPrice, itemName, imgUrl) {
+        const userSnap = await db.collection("users").doc(userId).get();
+        let balance = userSnap.data().secrets || 0;
+        if(balance < itemPrice) throw new Error("Недостаточно секретов 💔");
+        await db.runTransaction(async (transaction) => {
+            const userRef = db.collection("users").doc(userId);
+            const doc = await transaction.get(userRef);
+            let newBalance = doc.data().secrets - itemPrice;
+            if(newBalance < 0) throw new Error("Недостаточно средств");
+            transaction.update(userRef, { secrets: newBalance });
+            // запись покупки в коллекцию purchasedItems
+            const purchaseRef = db.collection("users").doc(userId).collection("purchased").doc();
+            transaction.set(purchaseRef, {
+                type: itemType,
+                itemId: itemId,
+                name: itemName,
+                imgUrl: imgUrl,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        });
+        return true;
+    }
+
+    // UI анимация уведомлений
+    function showToast(msg, isError = false) {
+        let toast = document.createElement("div");
+        toast.innerText = msg;
+        toast.style.position = "fixed";
+        toast.style.bottom = "20px";
+        toast.style.left = "50%";
+        toast.style.transform = "translateX(-50%)";
+        toast.style.background = isError ? "#dc2626" : "#10b981";
+        toast.style.color = "white";
+        toast.style.padding = "12px 24px";
+        toast.style.borderRadius = "60px";
+        toast.style.zIndex = "9999";
+        toast.style.fontWeight = "bold";
+        toast.style.boxShadow = "0 10px 20px rgba(0,0,0,0.3)";
+        toast.style.backdropFilter = "blur(8px)";
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+    }
+
+    // ==========  ПРОФИЛЬ И АВТОРИЗАЦИЯ ==========
+    async function handleAuthState(user) {
+        if(user) {
+            currentUser = user;
+            const userDoc = await db.collection("users").doc(user.uid).get();
+            if(!userDoc.exists) {
+                // первый вход - создаем профиль с никнеймом
+                document.getElementById("appRoot").innerHTML = `<div style="text-align:center;padding:3rem;"><h2>✨ Добро пожаловать в SecretGram ✨</h2><div style="background:#1e293b;padding:2rem;border-radius:2rem;max-width:400px;margin:auto"><input id="regNickname" placeholder="Ваш никнейм" style="padding:10px;width:100%;margin:8px 0;border-radius:40px;"><input id="regUsername" placeholder="Username (уникальный)" style="padding:10px;width:100%;margin:8px 0;border-radius:40px;"><button id="createProfileBtn" style="margin-top:10px;background:#8b5cf6;padding:10px 20px;border-radius:40px;">Создать аккаунт 🚀</button></div></div>`;
+                document.getElementById("createProfileBtn").onclick = async () => {
+                    let nickname = document.getElementById("regNickname").value.trim();
+                    let username = document.getElementById("regUsername").value.trim();
+                    if(!nickname || !username) return showToast("Заполните поля!", true);
+                    const existing = await db.collection("users").where("username", "==", username).get();
+                    if(!existing.empty) return showToast("Username уже занят", true);
+                    await db.collection("users").doc(user.uid).set({
+                        uid: user.uid,
+                        nickname: nickname,
+                        username: username,
+                        email: user.email || "",
+                        secrets: 100,
+                        isBanned: false,
+                        mutedUntil: null,
+                        role: user.email === ADMIN_EMAIL ? "admin" : "user",
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    showToast("Профиль создан! +100 секретов ✨");
+                    location.reload();
+                };
+                return;
+            } else {
+                let data = userDoc.data();
+                if(data.isBanned) {
+                    auth.signOut();
+                    alert("Ваш аккаунт забанен");
+                    return;
+                }
+                await renderMainApp(user.uid);
+            }
+        } else {
+            // форма логина
+            document.getElementById("appRoot").innerHTML = `<div style="display:flex;justify-content:center;align-items:center;min-height:70vh;"><div style="background:#111827;padding:2rem;border-radius:2rem;width:350px;"><h2 style="color:white;">🔐 SecretGram</h2><input id="loginEmail" placeholder="Email" style="width:100%;margin:10px 0;padding:12px;border-radius:40px;"><input id="loginPassword" type="password" placeholder="Пароль" style="width:100%;margin:10px 0;padding:12px;border-radius:40px;"><button id="loginBtn" style="background:#3b82f6;width:100%;padding:10px;border-radius:40px;">Вход</button><button id="registerBtn" style="margin-top:10px;background:transparent;border:1px solid;width:100%;padding:10px;border-radius:40px;">Регистрация</button></div></div>`;
+                    document.getElementById("loginBtn").onclick = async() => {
+                        let email=document.getElementById("loginEmail").value;
+                        let pass=document.getElementById("loginPassword").value;
+                        try{ await auth.signInWithEmailAndPassword(email,pass); showToast("Добро пожаловать!");}
+                        catch(e){ showToast(e.message,true);}
+                    };
+                    document.getElementById("registerBtn").onclick = async() => {
+                        let email=document.getElementById("loginEmail").value;
+                        let pass=document.getElementById("loginPassword").value;
+                        try{ await auth.createUserWithEmailAndPassword(email,pass); showToast("Регистрация успешна!");}
+                        catch(e){ showToast(e.message,true);}
+                    };
+            }
+        }
+    }
+
+    // Основной рендер после логина
+    async function renderMainApp(uid) {
+        let userSnap = await db.collection("users").doc(uid).get();
+        let userData = userSnap.data();
+        let isAdminUser = userData.role === "admin" || userData.email === ADMIN_EMAIL;
+        document.getElementById("userNicknameSpan").innerText = userData.nickname;
+        updateBalanceDisplay(uid);
+
+        // Tabs: чат, маркет подарков, NFT маркет, админка (если админ)
+        const tabsContainer = document.getElementById("tabsContainer");
+        const tabContentsDiv = document.getElementById("tabContents");
+        tabsContainer.innerHTML = "";
+        tabContentsDiv.innerHTML = "";
+        const tabs = [
+            { id: "chat", name: "💬 Чат" },
+            { id: "gifts", name: "🎁 Подарки" },
+            { id: "nftmarket", name: "🖼️ NFT Маркет" },
+            { id: "myitems", name: "📦 Моё" }
+        ];
+        if(isAdminUser) tabs.push({ id: "admin", name: "⚙️ Админка" });
+        tabs.forEach(tab => {
+            let btn = document.createElement("button");
+            btn.className = "tab-btn";
+            btn.innerText = tab.name;
+            btn.dataset.tab = tab.id;
+            btn.onclick = () => switchTab(tab.id);
+            tabsContainer.appendChild(btn);
+            let contentDiv = document.createElement("div");
+            contentDiv.className = "tab-content";
+            contentDiv.id = `tab-${tab.id}`;
+            tabContentsDiv.appendChild(contentDiv);
+        });
+        // Загрузка содержимого табов
+        await loadChatTab(uid);
+        await loadGiftsTab(uid);
+        await loadNFTMarketTab(uid);
+        await loadMyItemsTab(uid);
+        if(isAdminUser) await loadAdminTab(uid);
+        switchTab("chat");
+        // realtime баланс
+        db.collection("users").doc(uid).onSnapshot((doc) => {
+            if(doc.exists) document.getElementById("secretsBalanceSpan").innerHTML = `💎 ${doc.data().secrets || 0}`;
+        });
+    }
+
+    async function updateBalanceDisplay(uid) {
+        let snap = await db.collection("users").doc(uid).get();
+        document.getElementById("secretsBalanceSpan").innerHTML = `💎 ${snap.data().secrets || 0}`;
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+        let activeTab = document.getElementById(`tab-${tabId}`);
+        if(activeTab) activeTab.classList.add("active");
+        let activeBtn = Array.from(document.querySelectorAll(".tab-btn")).find(btn => btn.dataset.tab === tabId);
+        if(activeBtn) activeBtn.classList.add("active");
+    }
+
+    // Чат с мутами и банами
+    async function loadChatTab(uid) {
+        let container = document.getElementById("tab-chat");
+        container.innerHTML = `<div class="chat-window" id="chatMessagesArea"></div><div class="chat-input-area"><input id="msgInput" placeholder="Введите сообщение..."><button id="sendMsgBtn">Отправить ✨</button></div>`;
+        const chatWindow = document.getElementById("chatMessagesArea");
+        if(unsubscribeChat) unsubscribeChat();
+        unsubscribeChat = db.collection("messages").orderBy("timestamp", "asc").onSnapshot(snapshot => {
+            chatWindow.innerHTML = "";
+            snapshot.forEach(doc => {
+                let msg = doc.data();
+                let div = document.createElement("div");
+                div.className = "message";
+                div.innerHTML = `<strong>${msg.nickname || "unknown"}</strong> <span style="font-size:12px;">${msg.timestamp?.toDate().toLocaleTimeString() || ""}</span><br>${msg.text}`;
+                chatWindow.appendChild(div);
+            });
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        });
+        document.getElementById("sendMsgBtn").onclick = async () => {
+            let input = document.getElementById("msgInput");
+            let text = input.value.trim();
+            if(!text) return;
+            let banned = await isBanned(uid);
+            if(banned) { showToast("Вы забанены и не можете писать!", true); return; }
+            let muted = await checkMute(uid);
+            if(muted) { showToast("Вы в муте! Нельзя писать.", true); return; }
+            let userSnap = await db.collection("users").doc(uid).get();
+            let nickname = userSnap.data().nickname;
+            await db.collection("messages").add({
+                text: text,
+                userId: uid,
+                nickname: nickname,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            input.value = "";
+        };
+    }
+
+    // Подарки (обычные)
+    async function loadGiftsTab(uid) {
+        let container = document.getElementById("tab-gifts");
+        const defaultGifts = [
+            { id: "gift1", name: "🌹 Роза", price: 15, img: "https://emojicdn.elk.sh/🌹" },
+            { id: "gift2", name: "🍫 Конфета", price: 10, img: "https://emojicdn.elk.sh/🍫" },
+            { id: "gift3", name: "💎 Алмаз", price: 50, img: "https://emojicdn.elk.sh/💎" },
+            { id: "gift4", name: "🎈 Шарик", price: 8, img: "https://emojicdn.elk.sh/🎈" }
+        ];
+        container.innerHTML = `<div class="gifts-grid" id="giftsGrid"></div>`;
+        let grid = document.getElementById("giftsGrid");
+        defaultGifts.forEach(g => {
+            let card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `<img class="card-img" src="${g.img}" alt="gift"><h4>${g.name}</h4><div class="price">${g.price} 💎</div><button class="buy-btn" data-id="${g.id}" data-price="${g.price}" data-name="${g.name}" data-img="${g.img}">Купить</button>`;
+            grid.appendChild(card);
+        });
+        document.querySelectorAll(".buy-btn").forEach(btn => {
+            btn.addEventListener("click", async (e) => {
+                let price = parseInt(btn.dataset.price);
+                let name = btn.dataset.name;
+                let img = btn.dataset.img;
+                try {
+                    await purchaseItem(uid, "gift", btn.dataset.id, price, name, img);
+                    showToast(`Вы купили ${name}! 🎉`);
+                    updateBalanceDisplay(uid);
+                } catch(err) { showToast(err.message, true); }
+            });
+        });
+    }
+
+    // NFT Маркет (админ создает NFT)
+    async function loadNFTMarketTab(uid) {
+        let container = document.getElementById("tab-nftmarket");
+        container.innerHTML = `<div class="nft-grid" id="nftGrid"></div>`;
+        await renderNFTs(uid);
+        // подписка на изменение NFT
+        db.collection("nftItems").onSnapshot(() => renderNFTs(uid));
+    }
+
+    async function renderNFTs(uid) {
+        let grid = document.getElementById("nftGrid");
+        if(!grid) return;
+        let snapshot = await db.collection("nftItems").get();
+        grid.innerHTML = "";
+        snapshot.forEach(doc => {
+            let nft = doc.data();
+            let card = document.createElement("div");
+            card.className = "card";
+            let media = nft.isGif ? nft.url : nft.url;
+            card.innerHTML = `<img class="card-img" src="${media}" alt="NFT" style="object-fit:cover;"><h4>${nft.name}</h4><div>В наличии: ${nft.quantity}</div><div class="price">${nft.price} 💎</div><button class="buyNftBtn" data-id="${doc.id}" data-price="${nft.price}" data-name="${nft.name}" data-url="${nft.url}">Приобрести NFT</button>`;
+            grid.appendChild(card);
+        });
+        document.querySelectorAll(".buyNftBtn").forEach(btn => {
+            btn.addEventListener("click", async (e) => {
+                let id = btn.dataset.id;
+                let price = parseInt(btn.dataset.price);
+                let name = btn.dataset.name;
+                let url = btn.dataset.url;
+                try {
+                    await purchaseItem(uid, "nft", id, price, name, url);
+                    // уменьшаем количество NFT в магазине
+                    let nftRef = db.collection("nftItems").doc(id);
+                    let nftSnap = await nftRef.get();
+                    let qty = nftSnap.data().quantity;
+                    if(qty <= 1) await nftRef.delete();
+                    else await nftRef.update({ quantity: qty - 1 });
+                    showToast(`NFT "${name}" куплен! 🖼️`);
+                    updateBalanceDisplay(uid);
+                } catch(err) { showToast(err.message, true); }
+            });
+        });
+    }
+
+    async function loadMyItemsTab(uid) {
+        let container = document.getElementById("tab-myitems");
+        container.innerHTML = `<h3>📦 Мои покупки</h3><div id="myPurchasesList" style="display:flex;flex-wrap:wrap;gap:1rem;margin-top:1rem;"></div>`;
+        const listDiv = document.getElementById("myPurchasesList");
+        const querySnap = await db.collection("users").doc(uid).collection("purchased").orderBy("timestamp", "desc").get();
+        listDiv.innerHTML = "";
+        querySnap.forEach(doc => {
+            let item = doc.data();
+            let card = document.createElement("div");
+            card.style.background = "#1e293b";
+            card.style.borderRadius = "1rem";
+            card.style.padding = "0.8rem";
+            card.style.width = "160px";
+            card.innerHTML = `<img src="${item.imgUrl}" width="100%" style="border-radius:12px;"><p><strong>${item.name}</strong></p><small>${item.type === "nft" ? "NFT" : "Подарок"}</small>`;
+            listDiv.appendChild(card);
+        });
+    }
+
+    // Админка: создание NFT, управление пользователями (мут/бан)
+    async function loadAdminTab(uid) {
+        let container = document.getElementById("tab-admin");
+        container.innerHTML = `
+            <div class="admin-panel">
+                <h3>✨ Создать NFT (гифка/картинка)</h3>
+                <div class="admin-form">
+                    <input id="nftName" placeholder="Название NFT">
+                    <input id="nftPrice" placeholder="Цена в секретах" type="number">
+                    <input id="nftQuantity" placeholder="Количество" type="number">
+                    <input id="nftUrl" placeholder="Ссылка на GIF/картинку (прямой URL)">
+                    <button id="createNftBtn">➕ Создать NFT</button>
+                </div>
+                <hr style="margin: 2rem 0;">
+                <h3>👥 Управление пользователями (бан/мут)</h3>
+                <div id="usersListAdmin" class="user-ban-list"></div>
+            </div>
+        `;
+        document.getElementById("createNftBtn").onclick = async () => {
+            let name = document.getElementById("nftName").value;
+            let price = parseInt(document.getElementById("nftPrice").value);
+            let quantity = parseInt(document.getElementById("nftQuantity").value);
+            let url = document.getElementById("nftUrl").value;
+            if(!name || !price || !quantity || !url) return showToast("Заполните все поля", true);
+            await db.collection("nftItems").add({
+                name, price, quantity, url, isGif: url.includes(".gif") || url.includes("giphy"),
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            showToast("NFT создан!");
+            document.getElementById("nftName").value = "";
+            document.getElementById("nftPrice").value = "";
+            document.getElementById("nftQuantity").value = "";
+            document.getElementById("nftUrl").value = "";
+        };
+        // список пользователей
+        const usersSnap = await db.collection("users").get();
+        const userListDiv = document.getElementById("usersListAdmin");
+        userListDiv.innerHTML = "";
+        for(const doc of usersSnap.docs) {
+            let u = doc.data();
+            if(u.uid === uid) continue;
+            let muted = u.mutedUntil && u.mutedUntil.toDate() > new Date();
+            let banStatus = u.isBanned ? "Забанен" : "Активен";
+            let div = document.createElement("div");
+            div.className = "ban-item";
+            div.innerHTML = `
+                <div><strong>${u.nickname}</strong> (${u.username})<br><span style="font-size:12px;">${banStatus} ${muted ? '🔇 Мут' : ''}</span></div>
+                <div><button class="muteUserBtn" data-uid="${u.uid}">Мут на 5 мин</button> <button class="banUserBtn" data-uid="${u.uid}" data-banned="${u.isBanned}">${u.isBanned ? "Разбан" : "Бан"}</button></div>
+            `;
+            userListDiv.appendChild(div);
+        }
+        document.querySelectorAll(".muteUserBtn").forEach(btn => {
+            btn.onclick = async () => {
+                let targetUid = btn.dataset.uid;
+                let until = new Date(Date.now() + 5*60*1000);
+                await db.collection("users").doc(targetUid).update({ mutedUntil: until });
+                showToast("Пользователь замьючен на 5 минут");
+                setTimeout(() => loadAdminTab(uid), 1000);
+            };
+        });
+        document.querySelectorAll(".banUserBtn").forEach(btn => {
+            btn.onclick = async () => {
+                let targetUid = btn.dataset.uid;
+                let userRef = db.collection("users").doc(targetUid);
+                let snap = await userRef.get();
+                let currentlyBanned = snap.data().isBanned || false;
+                await userRef.update({ isBanned: !currentlyBanned });
+                showToast(!currentlyBanned ? "Пользователь забанен" : "Бан снят");
+                loadAdminTab(uid);
+            };
+        });
+    }
+
+    auth.onAuthStateChanged(handleAuthState);
+    document.getElementById("logoutBtn")?.addEventListener("click", () => auth.signOut());
+</script>
+</body>
+</html>
